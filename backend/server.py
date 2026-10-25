@@ -10,6 +10,7 @@ employee sign-in. What each profile may call is decided in backend/auth.py (SCOP
 """
 from __future__ import annotations
 
+import os
 import argparse
 import json
 import mimetypes
@@ -186,21 +187,28 @@ def make_server(host="127.0.0.1", port=8000, verbose=False) -> ThreadingHTTPServ
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--warm", action="store_true", help="load the ensemble and knowledge base before serving")
+
+    host = os.getenv("HOST", "0.0.0.0")
+    port = int(os.getenv("PORT", "8000"))
+
+    ap.add_argument("--port", type=int, default=port)
+    ap.add_argument("--host", default=host)
+    ap.add_argument("--warm", action="store_true",
+                    help="load the ensemble and knowledge base before serving")
     ap.add_argument("--verbose", action="store_true")
+
     a = ap.parse_args()
+
     if a.warm:
         print("Loading ensemble, recommendation engine and knowledge base ...")
         svc.services()
         print("Ready:", svc.status().get("model", {}).get("label"))
     else:
         threading.Thread(target=lambda: _quiet(svc.services), daemon=True).start()
-    srv = make_server(a.host, a.port, a.verbose)
-    print(f"KPCL API on http://{a.host}:{a.port}  (frontend: {'frontend/dist' if DIST.is_dir() else 'run npm run dev in frontend/'})")
-    srv.serve_forever()
 
+    srv = make_server(a.host, a.port, a.verbose)
+    print(f"KPCL API on http://{a.host}:{a.port}")
+    srv.serve_forever()
 
 def _quiet(fn):
     try:
